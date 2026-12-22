@@ -112,17 +112,17 @@ static int checkApp (const String& path, const String& url, const File& wav)
     if (! app.start (StringArray { path }))
         return fail ("the app didn't start");
 
-    HWND window = nullptr;
-    for (int i = 0; i < 60 && window == nullptr; ++i)
+    // The app replaces its first window while starting, so wait for one that's still there 1.5 seconds later.
+    HWND window = nullptr, before = nullptr;
+    for (int i = 0; i < 20 && (window == nullptr || window != before); ++i)
     {
-        wait (500);
-        window = FindWindowW (nullptr, L"Link Drop");
+        wait (1500);
+        before = std::exchange (window, FindWindowW (nullptr, L"Link Drop"));
     }
 
     if (window == nullptr)
         return fail ("the app has no window");
 
-    wait (1500);
     pressPaste (window, url);
     const auto saved = saves (wav), running = app.isRunning();
     app.kill();
