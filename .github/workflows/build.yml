@@ -1,0 +1,63 @@
+# Builds the Windows installer, installs it, checks the installed plugin and app work, then saves it as a DRAFT release.
+# Nothing is public until you open the draft on the Releases page and press "Publish release".
+#
+# To run it: Actions tab -> "Build installer" -> "Run workflow" -> type a version such as 1.0.0
+
+name: Build installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number, such as 1.0.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ inputs.version }}
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check the version number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Use a version like 1.0.0" }
+          $used = gh release list --limit 1000 --json tagName --jq ".[].tagName"
+          if ($LASTEXITCODE) { throw "Couldn't read the list of releases." }
+          if ($used -contains "v$env:VERSION") { throw "Version $env:VERSION already has a release or draft. Use a new number, or delete the draft first." }
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        run: ./installer/build_windows.ps1 -Version $env:VERSION
+      - name: Install it and check it works
+        timeout-minutes: 10
+        run: |
+          $setup = Start-Process "dist\Link-Drop-Setup-$env:VERSION.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
+          if ($setup.ExitCode) { throw "The installer failed with code $($setup.ExitCode)." }
+          $plugin = "$env:CommonProgramFiles\VST3\Link Drop.vst3"
+          $check = (Get-ChildItem build\plugin -Recurse -Filter LinkDropCheck.exe)[0].FullName
+          & "$plugin\Contents\Resources\python\python.exe" -X utf8 tests\check_installed.py $check $plugin "$env:ProgramFiles\Link Drop\Link Drop.exe"
+          if ($LASTEXITCODE) { throw "The installed copy failed its check." }
+      - name: Check it uninstalls
+        timeout-minutes: 5
+        run: |
+          Start-Process "$env:ProgramFiles\Link Drop\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
+          if (Test-Path "$env:CommonProgramFiles\VST3\Link Drop.vst3") { throw "The plugin is still there after uninstalling." }
+      - name: Save it as a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "v$env:VERSION" "dist/Link-Drop-Setup-$env:VERSION.exe" --draft --target $env:GITHUB_SHA --title "Link Drop $env:VERSION" --notes "**Windows:** download ``Link-Drop-Setup-$env:VERSION.exe`` and open it, then restart your DAW. Windows may say it protected your PC, because the installer isn't signed: click **More info**, then **Run anyway**."
+          if ($LASTEXITCODE) { throw "Couldn't save the release." }

@@ -1,0 +1,15 @@
+# Built or downloaded, not part of the source
+build/
+dist/
+__pycache__/
+*.exe
+*.vst3/
+
+# Videos, sounds, logs and private notes
+*.mp4
+*.wav
+*.mp3
+*.log
+.env
+CLAUDE.md
+.claude/
