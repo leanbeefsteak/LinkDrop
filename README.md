@@ -57,7 +57,7 @@ You don't have to take my word for any of this:
 
       Get-FileHash "C:\Program Files\Common Files\VST3\Link Drop.vst3\Contents\Resources\bin\deno.exe"
 
-- **Look inside.** Everything above is in `C:\Program Files\Common Files\VST3\Link Drop.vst3\Contents\Resources`, with
+- **Look inside.** Everything except Link Drop itself is in `C:\Program Files\Common Files\VST3\Link Drop.vst3\Contents\Resources`, with
   its licences in the `licences` folder.
 - **Build your own.** Follow [Build it](#build-it) and skip my installer.
 

@@ -31,10 +31,11 @@ if (Test-Path "$Tools\python") { Remove-Item "$Tools\python" -Recurse }
 Copy-Item $python "$Tools\python" -Recurse
 $packages = "$Tools\python\Lib\site-packages"
 "python313.zip", ".", "Lib\site-packages" | Out-File "$Tools\python\python313._pth" -Encoding ascii
-python -m pip install --quiet --disable-pip-version-check --target $packages --python-version 3.13 --platform win_amd64 --only-binary=:all: -r installer\requirements.txt
+python -m pip install --quiet --no-compile --disable-pip-version-check --target $packages --python-version 3.13 --platform win_amd64 --only-binary=:all: -r installer\requirements.txt
 if ($LASTEXITCODE) { throw "Couldn't install the Python packages." }
 Remove-Item "$packages\bin" -Recurse -ErrorAction SilentlyContinue
-# Compiled now, because Program Files is read-only for the people using it and Python would redo this every time.
+# Compiled here, by the Python that will run it, because Program Files is read-only for the people using it and Python
+# would redo this every time.
 & "$Tools\python\python.exe" -m compileall -q --invalidation-mode unchecked-hash $packages | Out-Null
 
 # 3. ffmpeg and Deno

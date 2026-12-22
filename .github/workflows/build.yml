@@ -1,7 +1,5 @@
-# Builds the Windows installer, installs it, checks the installed plugin and app work, then saves it as a DRAFT release.
-# Nothing is public until you open the draft on the Releases page and press "Publish release".
-#
-# To run it: Actions tab -> "Build installer" -> "Run workflow" -> type a version such as 1.0.0
+# Builds the Windows installer, installs it, checks the installed plugin and app work, then saves it as a draft release.
+# Started by hand, never by a tag, so files that are already released can't be replaced.
 
 name: Build installer
 
