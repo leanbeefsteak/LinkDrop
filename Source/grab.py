@@ -6,6 +6,8 @@ Fetch the best available audio behind a link and save it as a 24-bit WAV.
 Prints one "tag<TAB>text" line per event for the plugin: status, progress, cover, note, done, error.
 """
 
+import ctypes
+import filecmp
 import html
 import importlib
 import importlib.metadata
@@ -80,6 +82,36 @@ def show_cover(url, path):
         pass
 
 
+def stop_together():
+    """Join a Windows job that ends with this process, so Cancel also stops the ffmpeg, Deno or pip it started."""
+    kernel = ctypes.WinDLL("kernel32")
+    kernel.CreateJobObjectW.restype = kernel.GetCurrentProcess.restype = ctypes.c_void_p
+    job = ctypes.c_void_p(kernel.CreateJobObjectW(None, None))      # never closed: Windows does that when we end
+    limits = (ctypes.c_uint32 * 36)()       # JOBOBJECT_EXTENDED_LIMIT_INFORMATION on 64-bit Windows
+    limits[4] = 0x2000                      # LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    kernel.SetInformationJobObject(job, 9, limits, ctypes.sizeof(limits))
+    kernel.AssignProcessToJobObject(job, ctypes.c_void_p(kernel.GetCurrentProcess()))
+
+
+def keep(made, outdir):
+    """Move a finished WAV into outdir. Never replaces a different file, because a project may be using it."""
+    outdir.mkdir(parents=True, exist_ok=True)
+    # Under another name until it's all there: on another drive this is a copy, and Cancel can stop it halfway.
+    part = outdir / f"linkdrop-{os.getpid()}.part"
+    shutil.move(made, part)
+    final, n = outdir / made.name, 1
+    while True:
+        try:
+            os.rename(part, final)      # on Windows this fails if the name is taken
+            return final
+        except FileExistsError:
+            if filecmp.cmp(part, final, shallow=False):
+                part.unlink()
+                return final
+            n += 1
+            final = outdir / f"{made.stem} ({n}){made.suffix}"
+
+
 def grab(url, outdir):
     import yt_dlp
 
@@ -110,6 +142,9 @@ def grab(url, outdir):
     for old in Path(tempfile.gettempdir()).glob("linkdrop-*"):
         if time.time() - old.stat().st_mtime > 86400:
             shutil.rmtree(old, ignore_errors=True)
+    for old in outdir.glob("linkdrop-*.part"):
+        if time.time() - old.stat().st_mtime > 86400:
+            old.unlink()
 
     # Work in temp, so a cancelled download can't leave a half-written WAV that looks finished.
     with tempfile.TemporaryDirectory(prefix="linkdrop-", ignore_cleanup_errors=True) as work:
@@ -134,11 +169,7 @@ def grab(url, outdir):
             if info is None:
                 raise RuntimeError("Nothing to download was found at that link.")
 
-        made = Path(info["requested_downloads"][0]["filepath"])
-        outdir.mkdir(parents=True, exist_ok=True)
-        final = outdir / made.name
-        if not final.exists():      # never replace a file a project may already be using
-            shutil.move(made, final)
+        final = keep(Path(info["requested_downloads"][0]["filepath"]), outdir)
 
     if locked:
         artist = info.get("artist") or info.get("uploader") or info.get("channel")
@@ -171,7 +202,8 @@ def due(stamp):
 
 def update():
     """Fetch the newest yt-dlp. True if it's newer than the one in use, so trying the link again is worthwhile."""
-    if not due(Path(tempfile.gettempdir()) / "linkdrop_last_update"):
+    stamp = Path(tempfile.gettempdir()) / "linkdrop_last_update"
+    if not due(stamp):
         return False
     say("status", "Updating the downloader…")
     ENGINE.mkdir(parents=True, exist_ok=True)
@@ -181,8 +213,12 @@ def update():
     run = lambda *args: subprocess.run([sys.executable, *args], stdin=subprocess.DEVNULL, capture_output=True,
                                        timeout=180, check=True)
     try:
-        run("-m", "pip", "install", "-q", "--no-input", "--only-binary", ":all:", "--retries", "1", "--timeout", "10",
-            "--target", part, "yt-dlp[default]")
+        try:
+            run("-m", "pip", "install", "-q", "--no-input", "--only-binary", ":all:", "--retries", "1",
+                "--timeout", "10", "--target", part, "yt-dlp[default]")
+        except subprocess.CalledProcessError:
+            stamp.unlink(missing_ok=True)       # offline, say: that doesn't count as today's try
+            raise
         run("-c", "import sys; sys.path.insert(0, sys.argv[1]); import yt_dlp", part)      # never keep a broken one
         found = next(iter(importlib.metadata.distributions(name="yt-dlp", path=[part]))).version
         if number(found) <= number(version()):
@@ -243,6 +279,7 @@ if __name__ == "__main__":
         test()
     else:
         try:
+            stop_together()
             use_newest()
             grab_or_update(sys.argv[1], Path(sys.argv[2]))
         except ImportError:

@@ -10,8 +10,10 @@ import importlib.util
 import os
 import subprocess
 import sys
+import shutil
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 check_exe, plugin, app = map(Path, sys.argv[1:4])
@@ -31,9 +33,31 @@ def output(*command):
     return subprocess.run([str(c) for c in command], capture_output=True, text=True, check=True).stdout.strip()
 
 
-class Quiet(http.server.SimpleHTTPRequestHandler):
+class Site(http.server.SimpleHTTPRequestHandler):
+    pieces = 0      # of the live stream, fetched so far
+
+    def do_GET(self):
+        if self.path == "/live.m3u8":       # a stream that never ends: the list moves on by one piece a second
+            now = int(time.time())
+            body = f"#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:{now}\n" + "".join(
+                f"#EXTINF:1.0,\npiece.ts?{now + i}\n" for i in range(4))
+            self.send_response(200)
+            self.send_header("Content-Type", "application/vnd.apple.mpegurl")
+            self.end_headers()
+            self.wfile.write(body.encode())
+        else:
+            Site.pieces += self.path.startswith("/piece.ts")
+            super().do_GET()
+
     def log_message(self, *args):
         pass
+
+
+def wait_until(ready, seconds=40):
+    end = time.time() + seconds
+    while not ready() and time.time() < end:
+        time.sleep(0.2)
+    return ready()
 
 
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
@@ -44,7 +68,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
     for name in ("plugin", "app"):
         (web / f"linkdrop-check-{name}.flac").write_bytes((web / "direct.flac").read_bytes())
     output("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=800x600", "-frames:v", "1", web / "cover.png")
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(web)))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Site, directory=str(web)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     site = f"http://127.0.0.1:{server.server_port}"
 
@@ -55,6 +79,42 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
     grab.grab(f"{site}/direct.flac", out)
     check_wav(next(out.glob("*.wav")))
     print("OK  A link becomes a 24-bit WAV")
+
+    for seconds in (1, 2):
+        (web / str(seconds)).mkdir()
+        output("ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"sine=duration={seconds}", web / f"{seconds}/beat.flac")
+    for folder in (1, 2, 1, 2):
+        grab.grab(f"{site}/{folder}/beat.flac", temp / "same")
+    lengths = {f.name: output("ffprobe", "-v", "error", "-show_entries", "stream=duration", "-of", "csv=p=0", f)[:3]
+               for f in (temp / "same").iterdir()}
+    assert lengths == {"beat [beat].wav": "1.0", "beat [beat] (2).wav": "2.0"}, lengths
+    print("OK  Different files with the same name are both kept, once each")
+
+    def half_a_copy(source, target):
+        Path(target).write_bytes(Path(source).read_bytes()[:1000])
+        raise KeyboardInterrupt
+
+    move, shutil.move = shutil.move, half_a_copy
+    try:
+        grab.grab(f"{site}/direct.flac", temp / "half")
+    except KeyboardInterrupt:
+        pass
+    shutil.move = move
+    assert not list((temp / "half").glob("*.wav")), "a half-copied WAV looks finished"
+    print("OK  Stopping halfway through saving doesn't leave a broken WAV")
+
+    output("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-c:a", "aac", web / "piece.ts")
+    script = subprocess.Popen([sys.executable, "-X", "utf8", grab.__file__, f"{site}/live.m3u8", str(temp / "live")],
+                              stdout=subprocess.DEVNULL)
+    started = wait_until(lambda: Site.pieces > 5)
+    script.kill()       # what Cancel does
+    script.wait()
+    assert started, "the live stream didn't start"
+    time.sleep(2)
+    fetched = Site.pieces
+    time.sleep(5)
+    assert Site.pieces == fetched, "still downloading after Cancel"
+    print("OK  Cancel stops everything, even a live stream")
 
     grab.show_cover(f"{site}/cover.png", temp / "cover.png")
     size = output("ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", temp / "cover.png")
@@ -68,10 +128,13 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
     grab.ENGINE = temp / "yt-dlp"
     came_with, real = grab.version(), grab.version
     grab.version = lambda: "0"                              # pretend ours is old
+    os.environ["PIP_INDEX_URL"] = "http://127.0.0.1:9"      # and that we're offline
+    assert not grab.update()
+    del os.environ["PIP_INDEX_URL"]
     assert grab.update(), "couldn't fetch a newer yt-dlp"
     import yt_dlp
     assert Path(yt_dlp.__file__).is_relative_to(grab.ENGINE), yt_dlp.__file__
-    print(f"OK  It can update itself (came with {came_with}, fetched {real()})")
+    print(f"OK  It can update itself (came with {came_with}, fetched {real()}), even after a try while offline")
 
     music = Path(os.path.expandvars(r"%USERPROFILE%")) / "Music" / "Link Drop"
     for kind, target in (("plugin", plugin), ("app", app)):
