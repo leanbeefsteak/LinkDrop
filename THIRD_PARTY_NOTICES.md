@@ -33,7 +33,7 @@ This software is based in part on the work of the Independent JPEG Group.
 When a download fails, Link Drop fetches the newest yt-dlp and the packages it needs from the Python package site
 into the person's own `AppData\Roaming\Link Drop` folder.
 
-FFmpeg is the unmodified [win64 LGPL build by BtbN](https://github.com/BtbN/FFmpeg-Builds/releases/tag/autobuild-2026-11-30-12-45),
+FFmpeg is the unmodified [win64 LGPL shared build by BtbN](https://github.com/BtbN/FFmpeg-Builds/releases/tag/autobuild-2026-11-30-12-45),
 which has no GPL parts. Its source is [FFmpeg commit 945159fc5b](https://github.com/FFmpeg/FFmpeg/commit/945159fc5b), and
 the scripts that built it are in the same [BtbN repository](https://github.com/BtbN/FFmpeg-Builds/tree/autobuild-2026-11-30-12-45).
 

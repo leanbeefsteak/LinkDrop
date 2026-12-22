@@ -10,7 +10,7 @@ A VST3 plugin for Windows. Paste a link to a song or video, get a 24-bit WAV, an
    Windows may say it protected your PC, because the installer isn't signed: click **More info**, then **Run anyway**.
 2. Restart your DAW, or rescan its plugins.
 
-Everything it needs is included. It takes about 400 MB, mostly ffmpeg and the helper that some sites need.
+Everything it needs is included. It takes about 340 MB: see [why it's so big](#why-its-so-big-and-whats-inside).
 
 ## Use it
 
@@ -24,6 +24,42 @@ The **Glitch** switch turns the screen glitches on or off, and is saved with you
 
 If a download fails, Link Drop fetches the newest version of [yt-dlp](https://github.com/yt-dlp/yt-dlp), which does the
 downloading, and tries again. It does that at most once a day.
+
+## Why it's so big, and what's inside
+
+Link Drop itself is only about 18 MB. The rest is well-known free software that does the downloading and converting.
+You'd normally have to install each one yourself, so the installer brings them all. They only run while you're getting a
+link, and they stay in Link Drop's own folders: they don't replace or change anything else on your PC.
+
+| What | Why it's there | Installed size | Official site | The exact version used |
+|---|---|---|---|---|
+| **FFmpeg** (`ffmpeg.exe`, `ffprobe.exe` and their `.dll` files) | Turns the audio into a 24-bit WAV and gives the cover picture its old TV look | 161 MB | [ffmpeg.org](https://ffmpeg.org) | [8.1, built by BtbN](https://github.com/BtbN/FFmpeg-Builds/releases/tag/autobuild-2026-11-30-12-45) (the `n8.1.3` `win64-lgpl-shared` file), one of the Windows builds [ffmpeg.org links to](https://ffmpeg.org/download.html) |
+| **Deno** (`deno.exe`) | Runs the JavaScript that some sites need before they give out their audio ([yt-dlp explains why](https://github.com/yt-dlp/yt-dlp/wiki/EJS)) | 97 MB | [deno.com](https://deno.com) | [2.9.9](https://github.com/denoland/deno/releases/tag/v2.9.9) |
+| **Python** | Runs yt-dlp | 22 MB | [python.org](https://www.python.org) | [3.13.17, "embeddable package (64-bit)"](https://www.python.org/downloads/release/python-31317/) |
+| **yt-dlp**, the packages it uses, and pip | Finds the audio behind a link and downloads it. pip fetches newer versions of yt-dlp | 45 MB | [github.com/yt-dlp/yt-dlp](https://github.com/yt-dlp/yt-dlp) | [2026.12.12](https://pypi.org/project/yt-dlp/2026.12.12/), and [the full list](installer/requirements.txt) |
+| **Link Drop** (the plugin and the standalone app) | The part you see | 18 MB | This page | Made with [JUCE](https://juce.com) [9.0.7](https://github.com/juce-framework/JUCE/releases/tag/9.0.7) |
+
+FFmpeg is the biggest because it can read nearly every audio and video format there is.
+
+### Check it yourself
+
+You don't have to take my word for any of this:
+
+- **See how it's made.** The installer is built on GitHub's computers, not mine, by [this workflow](.github/workflows/build.yml)
+  and [this script](installer/build_windows.ps1). The script lists where every download comes from.
+- **Check who made it.** `deno.exe` and `python.exe` are digitally signed by their makers. Right-click one, then choose
+  **Properties > Digital Signatures**: you should see Deno Land Inc. or the Python Software Foundation. FFmpeg's Windows
+  builds, and Link Drop itself, aren't signed.
+- **Compare the files.** FFmpeg, Deno and Python are straight from the links above. The only file changed is Python's
+  small settings file (`python313._pth`), which tells it where yt-dlp is. The script checks each of the three against a
+  checksum (a fingerprint of the file) and stops if it doesn't match. To compare one yourself, download it from its link,
+  then run this in PowerShell on both copies. The two results should be the same:
+
+      Get-FileHash "C:\Program Files\Common Files\VST3\Link Drop.vst3\Contents\Resources\bin\deno.exe"
+
+- **Look inside.** Everything above is in `C:\Program Files\Common Files\VST3\Link Drop.vst3\Contents\Resources`, with
+  its licences in the `licences` folder.
+- **Build your own.** Follow [Build it](#build-it) and skip my installer.
 
 ## What works
 

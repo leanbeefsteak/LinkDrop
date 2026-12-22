@@ -8,7 +8,7 @@ $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 $Tools = "build\tools"
 $Licences = "$Tools\licences"
-if (Test-Path $Licences) { Remove-Item $Licences -Recurse }
+foreach ($old in $Licences, "$Tools\bin") { if (Test-Path $old) { Remove-Item $old -Recurse } }
 New-Item -ItemType Directory -Force "build\downloads", "$Tools\bin", $Licences | Out-Null
 
 # 1. Downloads. Each is one exact version, and the build stops if the file isn't the one that was checked.
@@ -21,8 +21,9 @@ function Get-Checked($Url, $Hash) {
     return $folder
 }
 $python = Get-Checked "https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip" "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38"
-# An LGPL build. A month-end one, because the daily ones are deleted after two weeks.
-$ffmpeg = Get-Checked "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1.zip" "a38f0e8a61686838186ac51e7b81afe3e23a5950b5e9346b38114689da8e02bc"
+# An LGPL build, "shared" so ffmpeg and ffprobe use one copy of the same code instead of carrying their own (95 MB less).
+# A month-end one, because the daily ones are deleted after two weeks.
+$ffmpeg = Get-Checked "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-shared-8.1.zip" "ee25bbe9f737686b2184ff119cada3f3db3371e73d9a5839c63feaee84537d4e"
 $deno = Get-Checked "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-pc-windows-msvc.zip" "efdeb5d780faba02b4af2dddaaae6b360c188f97f0e43774df56e0240b7aeade"
 
 # 2. Python with yt-dlp
@@ -37,7 +38,7 @@ Remove-Item "$packages\bin" -Recurse -ErrorAction SilentlyContinue
 & "$Tools\python\python.exe" -m compileall -q --invalidation-mode unchecked-hash $packages | Out-Null
 
 # 3. ffmpeg and Deno
-Copy-Item (Get-ChildItem $ffmpeg -Recurse -Include ffmpeg.exe, ffprobe.exe).FullName "$Tools\bin"
+Copy-Item (Get-ChildItem $ffmpeg -Recurse -Include ffmpeg.exe, ffprobe.exe, *.dll).FullName "$Tools\bin"
 Copy-Item "$deno\deno.exe" "$Tools\bin"
 if ((& "$Tools\bin\ffmpeg.exe" -version) -match "--enable-(gpl|nonfree)") { throw "This isn't an LGPL build of ffmpeg." }
 
