@@ -32,6 +32,8 @@ ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired={#Privileges}
 LicenseFile=..\LICENSE
 WizardStyle=modern
+SetupIconFile=..\build\plugin\LinkDrop_artefacts\JuceLibraryCode\icon.ico
+WizardSmallImageFile=..\logo\installer.bmp
 UninstallDisplayIcon={app}\Link Drop.exe
 ; The uninstaller clears the current person's downloaded yt-dlp.
 UsedUserAreasWarning=no

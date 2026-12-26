@@ -21,7 +21,10 @@ juce_add_plugin(LinkDrop
     FORMATS VST3 Standalone
     VST3_CATEGORIES Fx Tools
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE
-    PRODUCT_NAME "Link Drop")
+    PRODUCT_NAME "Link Drop"
+    # The small drawing is used for icons up to its own width, 64 pixels.
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/logo/icon.svg"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/logo/icon-small.svg")
 
 juce_add_binary_data(LinkDropData SOURCES Source/grab.py)
 

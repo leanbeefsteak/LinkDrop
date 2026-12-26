@@ -1,4 +1,9 @@
-# Link Drop
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="logo/logo-on-dark.svg">
+    <img src="logo/logo-on-light.svg" alt="Link Drop" height="120">
+  </picture>
+</h1>
 
 A VST3 plugin for Windows. Paste a link to a song or video, get a 24-bit WAV, and drag it onto a track.
 
