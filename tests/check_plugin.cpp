@@ -17,6 +17,8 @@ static int fail (const String& why)
 // The Paste button is at (626, 611) in the 700 x 680 window. Any title bar or border is above and around that.
 static void pressPaste (HWND window, const String& url)
 {
+    // Clicks don't count on a window that's covered by another one.
+    SetWindowPos (GetAncestor (window, GA_ROOT), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     SystemClipboard::copyTextToClipboard (url);
     RECT r {};
     GetClientRect (window, &r);
