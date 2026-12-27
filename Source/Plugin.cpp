@@ -809,11 +809,16 @@ public:
         hold.onValueChange = [this] { screen.hold = (float) hold.getValue(); screen.repaint(); };
         bright.onValueChange = [this] { screen.bright = (float) bright.getValue(); screen.repaint(); };
 
+        const auto scale = scaleToFit();
+
         for (auto* c : std::initializer_list<Component*> { &cabinet, &screen, &reflections, &lamp, &power, &link, &enter, &hold, &bright, &glitch, &folder, &paste })
+        {
+            c->setTransform (AffineTransform::scale (scale));
             addAndMakeVisible (c);
+        }
 
         setOpaque (true);
-        setSize (Layout::width, Layout::height);
+        setSize (roundToInt (Layout::width * scale), roundToInt (Layout::height * scale));
         refresh();
         startTimerHz (20);
     }
@@ -825,7 +830,7 @@ public:
     void resized() override
     {
         for (auto* c : std::initializer_list<Component*> { &cabinet, &reflections })
-            c->setBounds (getLocalBounds());
+            c->setBounds (0, 0, Layout::width, Layout::height);
 
         screen.setBounds (Layout::tube);
         lamp.setBounds (Layout::lamp);
@@ -841,6 +846,13 @@ public:
     }
 
 private:
+    // Smaller on short screens, such as a 1080p laptop at 150%, leaving room for the title bars around it
+    static float scaleToFit()
+    {
+        const auto* display = Desktop::getInstance().getDisplays().getDisplayForPoint (Desktop::getMousePosition().toFloat());
+        return display == nullptr ? 1.0f : jlimit (0.5f, 1.0f, (display->userBounds.getHeight() - 60.0f) / (float) Layout::height);
+    }
+
     void timerCallback() override
     {
         refresh();
@@ -897,8 +909,7 @@ private:
 class Processor : public AudioProcessor
 {
 public:
-    Processor() : AudioProcessor (BusesProperties().withInput ("Input", AudioChannelSet::stereo())
-                                                   .withOutput ("Output", AudioChannelSet::stereo())) {}
+    Processor() : AudioProcessor (buses()) {}
 
     const String getName() const override { return JucePlugin_Name; }
     void prepareToPlay (double, int) override {}
@@ -908,7 +919,7 @@ public:
     bool isBusesLayoutSupported (const BusesLayout& b) const override
     {
         const auto out = b.getMainOutputChannelSet();
-        return out == b.getMainInputChannelSet() && (out == AudioChannelSet::mono() || out == AudioChannelSet::stereo());
+        return (isApp() || out == b.getMainInputChannelSet()) && (out == AudioChannelSet::mono() || out == AudioChannelSet::stereo());
     }
 
     bool hasEditor() const override { return true; }
@@ -925,6 +936,15 @@ public:
     void setStateInformation (const void* data, int size) override { if (size > 0) glitching = *static_cast<const char*> (data) != '0'; }
 
 private:
+    static bool isApp() { return JUCEApplicationBase::isStandaloneApp(); }
+
+    // The app has no sound to pass through, and with an input JUCE shows a warning about feedback.
+    static BusesProperties buses()
+    {
+        const auto output = BusesProperties().withOutput ("Output", AudioChannelSet::stereo());
+        return isApp() ? output : output.withInput ("Input", AudioChannelSet::stereo());
+    }
+
     Grabber grabber;
     std::atomic<bool> glitching { true };
 };

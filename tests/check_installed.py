@@ -15,6 +15,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 check_exe, plugin, app = map(Path, sys.argv[1:4])
 resources = plugin / "Contents" / "Resources"
@@ -34,19 +35,20 @@ def output(*command):
 
 
 class Site(http.server.SimpleHTTPRequestHandler):
-    pieces = 0      # of the live stream, fetched so far
+    pieces = 0      # of the long stream, fetched so far
 
     def do_GET(self):
-        if self.path == "/live.m3u8":       # a stream that never ends: the list moves on by one piece a second
-            now = int(time.time())
-            body = f"#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:{now}\n" + "".join(
-                f"#EXTINF:1.0,\npiece.ts?{now + i}\n" for i in range(4))
+        if self.path in ("/live.m3u8", "/long.m3u8"):       # without an end marker, it's a live stream
+            body = "#EXTM3U\n#EXT-X-TARGETDURATION:1\n" + "".join(f"#EXTINF:1.0,\npiece.ts?{i}\n" for i in range(1000))
+            body += "#EXT-X-ENDLIST\n" if self.path == "/long.m3u8" else ""
             self.send_response(200)
             self.send_header("Content-Type", "application/vnd.apple.mpegurl")
             self.end_headers()
             self.wfile.write(body.encode())
         else:
-            Site.pieces += self.path.startswith("/piece.ts")
+            if self.path.startswith("/piece.ts"):
+                Site.pieces += 1
+                time.sleep(0.1)     # so there's time to cancel
             super().do_GET()
 
     def log_message(self, *args):
@@ -76,9 +78,30 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         sound = output("ffprobe", "-v", "error", "-show_entries", "stream=codec_name,duration", "-of", "csv=p=0", path)
         assert sound.startswith("pcm_s24le,3.0"), f"{path.name}: {sound}"
 
+    def last_line(link, folder, **options):
+        """What the plugin is told at the end: ["done", path] or ["error", why]."""
+        run = subprocess.run([sys.executable, "-X", "utf8", grab.__file__, f"{site}/{quote(link)}", str(folder)],
+                             capture_output=True, encoding="utf-8", timeout=60, **options)
+        return run.stdout.rstrip("\n").split("\n")[-1].split("\t", 1)
+
     grab.grab(f"{site}/direct.flac", out)
     check_wav(next(out.glob("*.wav")))
     print("OK  A link becomes a 24-bit WAV")
+
+    odd = "two  spaces and\u3000a\u00a0few more"
+    (web / f"{odd}.flac").write_bytes((web / "direct.flac").read_bytes())
+    tag, path = last_line(f"{odd}.flac", temp / "odd")
+    assert tag == "done" and Path(path).exists(), (tag, path)
+    print("OK  The plugin gets the right path when a name has unusual spaces")
+
+    planted = temp / "project"
+    planted.mkdir()
+    for name in ("ffmpeg", "ffprobe", "deno"):
+        shutil.copy(Path(os.environ["SystemRoot"]) / "System32" / "hostname.exe", planted / f"{name}.exe")
+    usual = {k: v for k, v in os.environ.items() if k.lower() != "nodefaultcurrentdirectoryinexepath"}
+    tag, path = last_line("direct.flac", temp / "planted", cwd=planted, env=usual)
+    assert tag == "done", path
+    print("OK  Programs in the folder the DAW was started from are ignored")
 
     for seconds in (1, 2):
         (web / str(seconds)).mkdir()
@@ -104,17 +127,21 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
     print("OK  Stopping halfway through saving doesn't leave a broken WAV")
 
     output("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-c:a", "aac", web / "piece.ts")
-    script = subprocess.Popen([sys.executable, "-X", "utf8", grab.__file__, f"{site}/live.m3u8", str(temp / "live")],
+    script = subprocess.Popen([sys.executable, "-X", "utf8", grab.__file__, f"{site}/long.m3u8", str(temp / "long")],
                               stdout=subprocess.DEVNULL)
     started = wait_until(lambda: Site.pieces > 5)
     script.kill()       # what Cancel does
     script.wait()
-    assert started, "the live stream didn't start"
+    assert started, "the long stream didn't start"
     time.sleep(2)
     fetched = Site.pieces
     time.sleep(5)
     assert Site.pieces == fetched, "still downloading after Cancel"
-    print("OK  Cancel stops everything, even a live stream")
+    print("OK  Cancel stops everything, even a long stream")
+
+    tag, why = last_line("live.m3u8", temp / "live")
+    assert tag == "error" and "live stream" in why, (tag, why)
+    print("OK  A live stream is refused, because it would never finish")
 
     grab.show_cover(f"{site}/cover.png", temp / "cover.png")
     size = output("ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", temp / "cover.png")

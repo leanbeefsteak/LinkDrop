@@ -26,6 +26,7 @@ from urllib.parse import quote, urlparse
 BIN = Path(sys.executable).parent.parent / "bin"
 if (BIN / "ffmpeg.exe").exists():
     os.environ["PATH"] = f"{BIN}{os.pathsep}{os.environ.get('PATH', '')}"
+    os.chdir(BIN)       # Windows looks in the current folder first, which could be a downloaded project with its own ffmpeg.exe
 
 # Newer copies of yt-dlp go here, one folder per version, because the installed one can't be changed.
 ENGINE = Path(os.environ.get("APPDATA") or tempfile.gettempdir()) / "Link Drop" / "yt-dlp"
@@ -35,7 +36,8 @@ LOCKED = ("spotify.com", "spotify.link", "music.apple.com", "tidal.com", "deezer
 
 
 def say(tag, text):
-    print(tag, " ".join(str(text).split()), sep="\t", flush=True)
+    # Only what would break the line: a file's name can have double or unusual spaces, and must arrive unchanged.
+    print(tag, re.sub(r"[\t\r\n]+", " ", str(text)), sep="\t", flush=True)
 
 
 def is_locked(url):
@@ -80,6 +82,11 @@ def show_cover(url, path):
         say("cover", path)
     except (OSError, subprocess.SubprocessError):
         pass
+
+
+def no_live(info, *, incomplete):
+    if info.get("is_live"):
+        raise RuntimeError("That's a live stream, which never ends. Use a link to a finished song or video.")
 
 
 def stop_together():
@@ -152,7 +159,10 @@ def grab(url, outdir):
             # Many DAWs reject surround files: prefer a stereo or mono stream, and fold down if there isn't one.
             "format": "bestaudio[audio_channels<=?2]/bestaudio/best",
             "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "wav"}],
-            "postprocessor_args": {"extractaudio": ["-af", "aformat=channel_layouts=mono|stereo", "-c:a", "pcm_s24le"]},
+            # A plain WAV can't go over 4 GB, about 4 hours. RF64 is the same thing without that limit, used only when needed.
+            "postprocessor_args": {"extractaudio": ["-af", "aformat=channel_layouts=mono|stereo", "-c:a", "pcm_s24le",
+                                                    "-rf64", "auto"]},
+            "match_filter": no_live,
             "progress_hooks": [hook],
             "postprocessor_hooks": [post],
             "outtmpl": str(Path(work) / "%(title).80s [%(id).40s].%(ext)s"),

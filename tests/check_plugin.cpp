@@ -14,7 +14,7 @@ static int fail (const String& why)
     return 1;
 }
 
-// The Paste button is at (626, 611) in the 700 x 680 window. Any title bar or border is above and around that.
+// The Paste button is at (626, 611) in the 700 x 680 window, which is drawn smaller on short screens. Any title bar is above that.
 static void pressPaste (HWND window, const String& url)
 {
     // Clicks don't count on a window that's covered by another one.
@@ -22,9 +22,8 @@ static void pressPaste (HWND window, const String& url)
     SystemClipboard::copyTextToClipboard (url);
     RECT r {};
     GetClientRect (window, &r);
-    const auto scale = GetDpiForWindow (window) / 96.0;
-    const auto border = jmax (0.0, (r.right - 700 * scale) / 2);
-    const auto at = MAKELPARAM (roundToInt (border + 626 * scale), roundToInt (r.bottom - border - (680 - 611) * scale));
+    const auto scale = r.right / 700.0;
+    const auto at = MAKELPARAM (roundToInt (626 * scale), roundToInt (r.bottom - (680 - 611) * scale));
     PostMessage (window, WM_MOUSEMOVE, 0, at);
     PostMessage (window, WM_LBUTTONDOWN, MK_LBUTTON, at);
     PostMessage (window, WM_LBUTTONUP, 0, at);

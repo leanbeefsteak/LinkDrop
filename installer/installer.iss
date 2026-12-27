@@ -34,6 +34,8 @@ LicenseFile=..\LICENSE
 WizardStyle=modern
 SetupIconFile=..\build\plugin\LinkDrop_artefacts\JuceLibraryCode\icon.ico
 WizardSmallImageFile=..\logo\installer.bmp
+; Also notice a DAW that has the plugin open, and ask to close it, instead of stopping halfway.
+CloseApplicationsFilter=*.exe,*.dll,*.chm,*.vst3
 UninstallDisplayIcon={app}\Link Drop.exe
 ; The uninstaller clears the current person's downloaded yt-dlp.
 UsedUserAreasWarning=no
