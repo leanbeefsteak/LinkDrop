@@ -45,6 +45,18 @@ class Site(http.server.SimpleHTTPRequestHandler):
             self.send_header("Content-Type", "application/vnd.apple.mpegurl")
             self.end_headers()
             self.wfile.write(body.encode())
+        elif self.path == "/feed.xml":
+            songs = "".join(f"<item><title>{n}</title><enclosure url='http://{self.headers['Host']}/{n}/beat.flac' type='audio/flac'/></item>"
+                            for n in (1, 2))
+            self.send_response(200)
+            self.send_header("Content-Type", "application/rss+xml")
+            self.end_headers()
+            self.wfile.write(f"<?xml version='1.0'?><rss version='2.0'><channel><title>x</title>{songs}</channel></rss>".encode())
+        elif self.path == "/nosize.flac":       # doesn't say how big it is
+            self.send_response(200)
+            self.send_header("Content-Type", "audio/flac")
+            self.end_headers()
+            self.wfile.write((Path(self.directory) / "direct.flac").read_bytes())
         else:
             if self.path.startswith("/piece.ts"):
                 Site.pieces += 1
@@ -78,11 +90,11 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         sound = output("ffprobe", "-v", "error", "-show_entries", "stream=codec_name,duration", "-of", "csv=p=0", path)
         assert sound.startswith("pcm_s24le,3.0"), f"{path.name}: {sound}"
 
-    def last_line(link, folder, **options):
-        """What the plugin is told at the end: ["done", path] or ["error", why]."""
+    def told(link, folder, **options):
+        """Everything the plugin is told, ending with ["done", path] or ["error", why]."""
         run = subprocess.run([sys.executable, "-X", "utf8", grab.__file__, f"{site}/{quote(link)}", str(folder)],
                              capture_output=True, encoding="utf-8", timeout=60, **options)
-        return run.stdout.rstrip("\n").split("\n")[-1].split("\t", 1)
+        return [line.split("\t", 1) for line in run.stdout.rstrip("\n").split("\n")]
 
     grab.grab(f"{site}/direct.flac", out)
     check_wav(next(out.glob("*.wav")))
@@ -90,7 +102,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
 
     odd = "two  spaces and\u3000a\u00a0few more"
     (web / f"{odd}.flac").write_bytes((web / "direct.flac").read_bytes())
-    tag, path = last_line(f"{odd}.flac", temp / "odd")
+    tag, path = told(f"{odd}.flac", temp / "odd")[-1]
     assert tag == "done" and Path(path).exists(), (tag, path)
     print("OK  The plugin gets the right path when a name has unusual spaces")
 
@@ -99,7 +111,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
     for name in ("ffmpeg", "ffprobe", "deno"):
         shutil.copy(Path(os.environ["SystemRoot"]) / "System32" / "hostname.exe", planted / f"{name}.exe")
     usual = {k: v for k, v in os.environ.items() if k.lower() != "nodefaultcurrentdirectoryinexepath"}
-    tag, path = last_line("direct.flac", temp / "planted", cwd=planted, env=usual)
+    tag, path = told("direct.flac", temp / "planted", cwd=planted, env=usual)[-1]
     assert tag == "done", path
     print("OK  Programs in the folder the DAW was started from are ignored")
 
@@ -112,6 +124,14 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
                for f in (temp / "same").iterdir()}
     assert lengths == {"beat [beat].wav": "1.0", "beat [beat] (2).wav": "2.0"}, lengths
     print("OK  Different files with the same name are both kept, once each")
+
+    lines = told("feed.xml", temp / "feed")
+    assert ["note", "That's a playlist: this is its first song."] in lines and lines[-1][0] == "done", lines
+    print("OK  A playlist gets its first song, and says so")
+
+    lines = told("nosize.flac", temp / "nosize")
+    assert ["status", "Downloading… 0 MB"] in lines and lines[-1][0] == "done", lines
+    print("OK  A download of unknown size shows that it's moving")
 
     def half_a_copy(source, target):
         Path(target).write_bytes(Path(source).read_bytes()[:1000])
@@ -139,7 +159,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
     assert Site.pieces == fetched, "still downloading after Cancel"
     print("OK  Cancel stops everything, even a long stream")
 
-    tag, why = last_line("live.m3u8", temp / "live")
+    tag, why = told("live.m3u8", temp / "live")[-1]
     assert tag == "error" and "live stream" in why, (tag, why)
     print("OK  A live stream is refused, because it would never finish")
 

@@ -14,6 +14,11 @@ static int fail (const String& why)
     return 1;
 }
 
+static void wait (int ms)
+{
+    MessageManager::getInstance()->runDispatchLoopUntil (ms);
+}
+
 // The Paste button is at (626, 611) in the 700 x 680 window, which is drawn smaller on short screens. Any title bar is above that.
 static void pressPaste (HWND window, const String& url)
 {
@@ -25,13 +30,13 @@ static void pressPaste (HWND window, const String& url)
     const auto scale = r.right / 700.0;
     const auto at = MAKELPARAM (roundToInt (626 * scale), roundToInt (r.bottom - (680 - 611) * scale));
     PostMessage (window, WM_MOUSEMOVE, 0, at);
-    PostMessage (window, WM_LBUTTONDOWN, MK_LBUTTON, at);
-    PostMessage (window, WM_LBUTTONUP, 0, at);
-}
 
-static void wait (int ms)
-{
-    MessageManager::getInstance()->runDispatchLoopUntil (ms);
+    for (int i = 0; i < 2; ++i)     // twice, because people double-click, and Paste turns into Cancel
+    {
+        PostMessage (window, WM_LBUTTONDOWN, MK_LBUTTON, at);
+        PostMessage (window, WM_LBUTTONUP, 0, at);
+        wait (150);
+    }
 }
 
 static bool saves (const File& wav)

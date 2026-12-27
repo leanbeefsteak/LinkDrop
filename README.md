@@ -71,6 +71,7 @@ You don't have to take my word for any of this:
 - Most sites that yt-dlp supports download directly. The WAV can't sound better than the site's own audio.
 - Spotify, Apple Music, Tidal and Deezer are encrypted, so the same song is found by name on another site.
   Check the "Closest match" line: it can pick a different version.
+- A playlist link gets its first song only. Live streams don't work, because they never end.
 - Amazon Music and Bandcamp links don't work at the moment.
 - Pro Tools can't load VST3. The standalone app is an alternative, but dragging from it into Pro Tools is untested.
 

@@ -782,13 +782,14 @@ public:
 
         paste.onClick = [this]
         {
-            if (grabber.getState().busy)
-                grabber.cancel();
-            else
+            if (! grabber.getState().busy)
             {
                 link.setText (SystemClipboard::getTextFromClipboard().trim(), false);
                 submit();
+                pasted = Time::getMillisecondCounter();
             }
+            else if (Time::getMillisecondCounter() - pasted > (uint32) MouseEvent::getDoubleClickTimeout())      // not the second half of a double-click
+                grabber.cancel();
 
             refresh();
         };
@@ -895,6 +896,7 @@ private:
     Look look;
     Grabber& grabber;
     std::atomic<bool>& glitching;
+    uint32 pasted = 0;
     Cabinet cabinet;
     Screen screen;
     Reflections reflections;

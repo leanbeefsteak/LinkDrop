@@ -78,7 +78,7 @@ def show_cover(url, path):
         return
     try:
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", url, "-vf", OLD_TV, "-frames:v", "1", str(path)],
-                       stdin=subprocess.DEVNULL, capture_output=True, timeout=15, check=True)
+                       stdin=subprocess.DEVNULL, capture_output=True, timeout=5, check=True)     # the song waits for this
         say("cover", path)
     except (OSError, subprocess.SubprocessError):
         pass
@@ -138,8 +138,11 @@ def grab(url, outdir):
             cover.append(d["info_dict"].get("thumbnail"))
             show_cover(cover[0], Path(work) / "cover.png")
         total = d.get("total_bytes") or d.get("total_bytes_estimate")
+        done = d.get("downloaded_bytes") or 0
         if d.get("status") == "downloading" and total:
-            say("progress", min(100, int(d.get("downloaded_bytes", 0) * 100 / total)))
+            say("progress", min(100, int(done * 100 / total)))
+        elif d.get("status") == "downloading":
+            say("status", f"Downloading… {done // 1_000_000} MB")
 
     def post(d):
         if d.get("status") == "started" and d.get("postprocessor") == "ExtractAudio":
@@ -174,6 +177,7 @@ def grab(url, outdir):
         say("status", "Finding the best audio…")
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(url, download=True)
+        playlist = "entries" in info and info.get("playlist_count") != 1
         while "entries" in info:
             info = next(iter(info["entries"]), None)
             if info is None:
@@ -184,6 +188,8 @@ def grab(url, outdir):
     if locked:
         artist = info.get("artist") or info.get("uploader") or info.get("channel")
         say("note", "Closest match: " + " by ".join(filter(None, [info.get("title"), artist])))
+    elif playlist:
+        say("note", "That's a playlist: this is its first song.")
     say("done", final)
 
 
@@ -259,8 +265,9 @@ def grab_or_update(url, outdir):
 
 
 def plain_error(e):
-    """First line of the error, without yt-dlp's "[site] id:" prefix or site name."""
-    text = re.sub(r"^ERROR:\s*(\[[^\]]+\]\s*(\S+:\s+)?)?|\s*\(caused by.*$", "", (str(e) or repr(e)).splitlines()[0])
+    """First line of the error, without yt-dlp's "[site] id:" prefix, site name or advice for people using it directly."""
+    text = re.sub(r"^ERROR:\s*(\[[^\]]+\]\s*(\S+:\s+)?)?|\s*\(caused by.*$|[;.]? please report this issue on.*$|\.? Use --.*$",
+                  "", (str(e) or repr(e)).splitlines()[0], flags=re.I)
     return re.sub(r"(?<![\w./])youtube\b(?!\.)", "the site", text, flags=re.I)[:300]
 
 
@@ -275,6 +282,8 @@ def test():
     assert not is_locked("https://notspotify.com/x") and not is_locked("https://example.com/x?u=spotify.com")
     assert plain_error("ERROR: [youtube] abc123: Video unavailable") == "Video unavailable"
     assert plain_error("ERROR: Sign in to YouTube (caused by X)") == "Sign in to the site"
+    assert plain_error("ERROR: [a] b: No title; please report this issue on  https://x , filling out") == "No title"
+    assert plain_error("ERROR: [a] b: Sign in first. Use --cookies for the authentication") == "Sign in first"
     assert number("2026.12.12") > number("2026.9.30")
     with tempfile.TemporaryDirectory() as d:
         stamp = Path(d) / "stamp"
