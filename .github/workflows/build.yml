@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version number, such as 1.0.0"
+        description: "Version number, such as 2.0.0"
         required: true
 
 permissions:
@@ -29,13 +29,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Use a version like 1.0.0" }
+          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Use a version like 2.0.0" }
           $used = gh release list --limit 1000 --json tagName --jq ".[].tagName"
           if ($LASTEXITCODE) { throw "Couldn't read the list of releases." }
           if ($used -contains "v$env:VERSION") { throw "Version $env:VERSION already has a release or draft. Use a new number, or delete the draft first." }
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Get the same Rust every time
+        run: |
+          rustup toolchain install 1.101.0 --profile minimal
+          rustup default 1.101.0
       - name: Build
         run: ./installer/build_windows.ps1 -Version $env:VERSION
       - name: Install it and check it works
@@ -44,7 +48,7 @@ jobs:
           $setup = Start-Process "dist\Link-Drop-Setup-$env:VERSION.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
           if ($setup.ExitCode) { throw "The installer failed with code $($setup.ExitCode)." }
           $plugin = "$env:CommonProgramFiles\VST3\Link Drop.vst3"
-          $check = (Get-ChildItem build\plugin -Recurse -Filter LinkDropCheck.exe)[0].FullName
+          $check = "$PWD\build\rust\release\examples\check.exe"
           & "$plugin\Contents\Resources\python\python.exe" -X utf8 tests\check_installed.py $check $plugin "$env:ProgramFiles\Link Drop\Link Drop.exe"
           if ($LASTEXITCODE) { throw "The installed copy failed its check." }
       - name: Check it uninstalls

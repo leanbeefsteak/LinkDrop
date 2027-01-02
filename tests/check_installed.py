@@ -23,7 +23,7 @@ assert Path(sys.executable).is_relative_to(resources), "run this with the Python
 
 # Hide everything else on this PC, so a missing part can't be covered up by the PC's own copy.
 os.environ["PATH"] = os.path.join(os.environ["SystemRoot"], "System32")
-spec = importlib.util.spec_from_file_location("grab", Path(__file__).parents[1] / "Source" / "grab.py")
+spec = importlib.util.spec_from_file_location("grab", Path(__file__).parents[1] / "src" / "grab.py")
 grab = importlib.util.module_from_spec(spec)
 sys.dont_write_bytecode = True
 spec.loader.exec_module(grab)

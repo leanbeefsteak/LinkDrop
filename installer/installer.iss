@@ -1,6 +1,6 @@
 ; Inno Setup script for Link Drop, used by build_windows.ps1
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "2.0.0"
 #endif
 ; DAWs only look here for VST3 plugins. The standalone app looks here too, for the parts they share.
 #ifndef Vst3Dir
@@ -32,7 +32,7 @@ ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired={#Privileges}
 LicenseFile=..\LICENSE
 WizardStyle=modern
-SetupIconFile=..\build\plugin\LinkDrop_artefacts\JuceLibraryCode\icon.ico
+SetupIconFile=..\logo\icon.ico
 WizardSmallImageFile=..\logo\installer.bmp
 ; Also notice a DAW that has the plugin open, and ask to close it, instead of stopping halfway.
 CloseApplicationsFilter=*.exe,*.dll,*.chm,*.vst3
@@ -59,3 +59,6 @@ Name: "{autoprograms}\Link Drop"; Filename: "{app}\Link Drop.exe"
 Type: filesandordirs; Name: "{#Vst3Dir}\Link Drop.vst3"
 Type: filesandordirs; Name: "{userappdata}\Link Drop\yt-dlp"
 Type: files; Name: "{userappdata}\Link Drop\grab.py"
+Type: files; Name: "{userappdata}\Link Drop\glitches off"
+; Left behind by version 1
+Type: files; Name: "{userappdata}\Link Drop\Link Drop.settings"

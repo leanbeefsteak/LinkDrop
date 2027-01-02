@@ -9,12 +9,15 @@ It uses the components below, each under its own licence. The installer puts the
 
 | Component | Licence |
 |---|---|
-| [JUCE](https://juce.com) 9.0.7 | AGPL-3.0 (or JUCE's own licence, which Link Drop doesn't use) |
-| [VST3 SDK](https://github.com/steinbergmedia/vst3sdk) (inside JUCE) | MIT |
-| HarfBuzz, SheenBidi, LunaSVG, PlutoVG, zlib, libpng, the Independent JPEG Group's jpeglib, libwebp, FLAC, Ogg, Vorbis, Opus (inside JUCE) | MIT, Apache-2.0, Zlib, libpng, IJG and BSD-3-Clause |
+| [nice-plug](https://codeberg.org/RustAudio/nice-plug) | ISC |
+| [baseview](https://github.com/RustAudio/baseview) | MIT or Apache-2.0 |
+| [vst3](https://github.com/coupler-rs/vst3-rs), made from Steinberg's [VST3 SDK](https://github.com/steinbergmedia/vst3sdk) 3.8.0 | MIT or Apache-2.0; the SDK is MIT |
+| [windows](https://github.com/microsoft/windows-rs) and its companion libraries | MIT or Apache-2.0 |
+| [AccessKit](https://github.com/AccessKit/accesskit) | MIT or Apache-2.0, with a BSD-3-Clause part from Chromium |
+| [Rust's own library](https://www.rust-lang.org) | MIT or Apache-2.0 |
 
-JUCE's full list, with versions, is its [JUCE.spdx.json](https://github.com/juce-framework/JUCE/blob/9.0.7/JUCE.spdx.json).
-This software is based in part on the work of the Independent JPEG Group.
+These use smaller libraries of their own. `Rust libraries.txt`, in the licences folder, has every one with its version and
+licence, and [Cargo.lock](Cargo.lock) lists the exact versions.
 
 ## Separate programs in the installer
 

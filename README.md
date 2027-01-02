@@ -15,7 +15,7 @@ A VST3 plugin for Windows. Paste a link to a song or video, get a 24-bit WAV, an
    Windows may say it protected your PC, because the installer isn't signed: click **More info**, then **Run anyway**.
 2. Restart your DAW, or rescan its plugins.
 
-Everything it needs is included. It takes about 340 MB: see [why it's so big](#why-its-so-big-and-whats-inside).
+Everything it needs is included. It takes about 330 MB: see [why it's so big](#why-its-so-big-and-whats-inside).
 
 ## Use it
 
@@ -32,7 +32,7 @@ downloading, and tries again. It does that at most once a day.
 
 ## Why it's so big, and what's inside
 
-Link Drop itself is only about 18 MB. The rest is well-known free software that does the downloading and converting.
+Link Drop itself is only about 3 MB. The rest is well-known free software that does the downloading and converting.
 You'd normally have to install each one yourself, so the installer brings them all. They only run while you're getting a
 link, and they stay in Link Drop's own folders: they don't replace or change anything else on your PC.
 
@@ -42,7 +42,7 @@ link, and they stay in Link Drop's own folders: they don't replace or change any
 | **Deno** (`deno.exe`) | Runs the JavaScript that some sites need before they give out their audio ([yt-dlp explains why](https://github.com/yt-dlp/yt-dlp/wiki/EJS)) | 97 MB | [deno.com](https://deno.com) | [2.9.9](https://github.com/denoland/deno/releases/tag/v2.9.9) |
 | **Python** | Runs yt-dlp | 22 MB | [python.org](https://www.python.org) | [3.13.17, "embeddable package (64-bit)"](https://www.python.org/downloads/release/python-31317/) |
 | **yt-dlp**, the packages it uses, and pip | Finds the audio behind a link and downloads it. pip fetches newer versions of yt-dlp | 45 MB | [github.com/yt-dlp/yt-dlp](https://github.com/yt-dlp/yt-dlp) | [2026.12.12](https://pypi.org/project/yt-dlp/2026.12.12/), and [the full list](installer/requirements.txt) |
-| **Link Drop** (the plugin and the standalone app) | The part you see | 18 MB | This page | Made with [JUCE](https://juce.com) [9.0.7](https://github.com/juce-framework/JUCE/releases/tag/9.0.7) |
+| **Link Drop** (the plugin and the standalone app) | The part you see | 3 MB | This page | Written in [Rust](https://rust-lang.org), with [these libraries](THIRD_PARTY_NOTICES.md) |
 
 FFmpeg is the biggest because it can read nearly every audio and video format there is.
 
@@ -77,15 +77,16 @@ You don't have to take my word for any of this:
 
 ## Build it
 
-You need Visual Studio with its C++ and CMake tools, Python, Git and [Inno Setup 6](https://jrsoftware.org/isinfo.php).
-This makes `dist\Link-Drop-Setup-1.0.0.exe`, and downloads JUCE and everything else it needs:
+You need [Rust](https://rust-lang.org/tools/install), Visual Studio with its C++ tools, Python, Git and
+[Inno Setup 6](https://jrsoftware.org/isinfo.php). This makes `dist\Link-Drop-Setup-2.0.0.exe`, and downloads everything
+else it needs:
 
-    powershell -ExecutionPolicy Bypass -File installer\build_windows.ps1 -Version 1.0.0
+    powershell -ExecutionPolicy Bypass -File installer\build_windows.ps1 -Version 2.0.0
 
 On GitHub, the **Build installer** workflow does the same, tests the result and saves it as a draft release.
 
-To work on the plugin alone, run `cmake -B build\plugin -A x64` and `cmake --build build\plugin --config Release`. A copy
-built this way uses the Python, yt-dlp, ffmpeg, and Node or Deno on your PC.
+To work on the window alone, run `cargo run --release`, which starts the standalone app. If Link Drop isn't installed, it
+uses the Python, yt-dlp, ffmpeg, and Node or Deno on your PC.
 
 ## Your responsibility
 
